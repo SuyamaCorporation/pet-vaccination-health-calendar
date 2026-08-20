@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ペット ワクチン & 健診 スケジュール カレンダー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-emerald-950 text-white min-h-screen p-4">
+<div class="max-w-3xl mx-auto">
+  <h1 class="text-2xl font-bold text-center mb-1 text-emerald-400">🐾 ペット ワクチン & 健診カレンダー</h1>
+  <p class="text-center text-gray-400 text-sm mb-5">犬・猫のワクチン接種日管理と次回日自動計算</p>
+
+  <!-- Pet tabs -->
+  <div class="flex gap-2 mb-4 flex-wrap" role="tablist" aria-label="ペット切り替え">
+    <div id="petTabs" class="flex gap-2 flex-wrap"></div>
+    <button id="addPetBtn" class="bg-emerald-700 hover:bg-emerald-600 rounded-lg px-3 py-1 text-sm font-bold transition focus:outline-none focus:ring-2 focus:ring-emerald-400" aria-label="ペットを追加">
+      + ペット追加
+    </button>
+  </div>
+
+  <!-- Pet form (add) -->
+  <div id="addPetForm" class="hidden bg-emerald-900 rounded-xl p-4 mb-4 border border-emerald-700">
+    <h2 class="font-bold text-emerald-300 mb-3">新しいペットを登録</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+      <div>
+        <label class="block text-sm text-gray-400 mb-1" for="petName">名前</label>
+        <input type="text" id="petName" placeholder="ポチ" class="w-full bg-emerald-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-emerald-400">
+      </div>
+      <div>
+        <label class="block text-sm text-gray-400 mb-1" for="petType">種別</label>
+        <select id="petType" class="w-full bg-emerald-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-emerald-400">
+          <option value="dog">🐶 犬</option>
+          <option value="cat">🐱 猫</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm text-gray-400 mb-1" for="petBirthday">生年月日</label>
+        <input type="date" id="petBirthday" class="w-full bg-emerald-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-emerald-400">
+      </div>
+    </div>
+    <div class="flex gap-2">
+      <button id="savePetBtn" class="bg-emerald-600 hover:bg-emerald-500 rounded-lg px-4 py-2 font-bold text-sm transition focus:outline-none focus:ring-2 focus:ring-emerald-400">登録する</button>
+      <button id="cancelPetBtn" class="bg-emerald-800 hover:bg-emerald-700 rounded-lg px-4 py-2 text-sm transition focus:outline-none focus:ring-2 focus:ring-emerald-600">キャンセル</button>
+    </div>
+  </div>
+
+  <!-- Current pet view -->
+  <div id="petView" class="hidden">
+    <div id="petHeader" class="bg-emerald-900 rounded-xl p-4 mb-4 flex justify-between items-center">
+      <div>
+        <div id="petNameDisplay" class="text-xl font-bold text-emerald-300"></div>
+        <div id="petInfoDisplay" class="text-sm text-gray-400"></div>
+      </div>
+      <button id="deletePetBtn" class="text-red-400 hover:text-red-300 text-sm focus:outline-none focus:underline" aria-label="このペットを削除">削除</button>
+    </div>
+
+    <!-- Vaccine form -->
+    <div class="bg-emerald-900 rounded-xl p-4 mb-4 border border-emerald-700">
+      <h2 class="font-bold text-emerald-300 mb-3">ワクチン・健診を追加</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+        <div>
+          <label class="block text-sm text-gray-400 mb-1" for="vaccineType">種別</label>
+          <select id="vaccineType" class="w-full bg-emerald-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-emerald-400">
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm text-gray-400 mb-1" for="vaccineDate">接種日</label>
+          <input type="date" id="vaccineDate" class="w-full bg-emerald-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-emerald-400">
+        </div>
+        <div>
+          <label class="block text-sm text-gray-400 mb-1" for="vaccineNote">メモ</label>
+          <input type="text" id="vaccineNote" placeholder="任意" class="w-full bg-emerald-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-emerald-400">
+        </div>
+      </div>
+      <button id="addVaccineBtn" class="bg-emerald-600 hover:bg-emerald-500 rounded-lg px-4 py-2 font-bold text-sm transition focus:outline-none focus:ring-2 focus:ring-emerald-400">追加する</button>
+    </div>
+
+    <!-- Vaccine records -->
+    <div id="vaccineList" class="space-y-3"></div>
+  </div>
+
+  <div id="emptyState" class="text-center text-gray-500 py-12">
+    ペットを追加してください
+  </div>
+</div>
+
+<script>
+const VACCINES = {
+  dog: [
+    {label:'混合5種ワクチン', intervalDays:365},
+    {label:'混合7種ワクチン', intervalDays:365},
+    {label:'狂犬病ワクチン（毎年）', intervalDays:365},
+    {label:'フィラリア予防（年1回）', intervalDays:365},
+    {label:'健康診断', intervalDays:365},
+  ],
+  cat: [
+    {label:'混合3種ワクチン', intervalDays:365},
+    {label:'混合5種ワクチン', intervalDays:365},
+    {label:'猫エイズ（FIV）ワクチン', intervalDays:365},
+    {label:'猫白血病ワクチン', intervalDays:365},
+    {label:'健康診断', intervalDays:365},
+  ],
+};
+
+function loadData() {
+  try { return JSON.parse(localStorage.getItem('pet_vaccine_data') || '{"pets":[],"records":{}}'); } catch(e) { return {pets:[],records:{}}; }
+}
+function saveData(d) { localStorage.setItem('pet_vaccine_data', JSON.stringify(d)); }
+
+let data = loadData();
+let currentPetId = data.pets.length > 0 ? data.pets[0].id : null;
+
+function calcAge(birthday) {
+  if(!birthday) return '';
+  const b = new Date(birthday);
+  const n = new Date();
+  const years = n.getFullYear() - b.getFullYear();
+  const months = n.getMonth() - b.getMonth();
+  const total = years * 12 + months;
+  if(total < 12) return total + 'ヶ月';
+  return Math.floor(total/12) + '歳' + (total%12 > 0 ? total%12+'ヶ月' : '');
+}
+
+function daysDiff(fromDate, toDate) {
+  const a = new Date(fromDate), b = new Date(toDate);
+  return Math.round((b - a) / 86400000);
+}
+
+function addDays(dateStr, days) {
+  const d = new Date(dateStr);
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0,10);
+}
+
+function formatDate(dateStr) {
+  if(!dateStr) return '';
+  const d = new Date(dateStr);
+  return d.getFullYear() + '年' + (d.getMonth()+1) + '月' + d.getDate() + '日';
+}
+
+function renderTabs() {
+  const tabs = document.getElementById('petTabs');
+  tabs.innerHTML = '';
+  data.pets.forEach(pet => {
+    const btn = document.createElement('button');
+    btn.className = 'rounded-lg px-3 py-1 text-sm font-bold transition focus:outline-none focus:ring-2 focus:ring-emerald-400 ' +
+      (pet.id === currentPetId ? 'bg-emerald-500 text-white' : 'bg-emerald-800 text-gray-300 hover:bg-emerald-700');
+    btn.textContent = (pet.type === 'dog' ? '🐶' : '🐱') + ' ' + pet.name;
+    btn.setAttribute('role','tab');
+    btn.setAttribute('aria-selected', pet.id === currentPetId ? 'true':'false');
+    btn.addEventListener('click', () => { currentPetId = pet.id; render(); });
+    tabs.appendChild(btn);
+  });
+}
+
+function renderVaccineOptions(type) {
+  const sel = document.getElementById('vaccineType');
+  sel.innerHTML = '';
+  (VACCINES[type] || []).forEach(v => {
+    const opt = document.createElement('option');
+    opt.value = v.label;
+    opt.textContent = v.label;
+    sel.appendChild(opt);
+  });
+}
+
+function renderVaccineList() {
+  const list = document.getElementById('vaccineList');
+  list.innerHTML = '';
+  const records = (data.records[currentPetId] || []).slice().sort((a,b) => b.date.localeCompare(a.date));
+  if(records.length === 0){
+    const empty = document.createElement('p');
+    empty.className = 'text-gray-500 text-center py-4';
+    empty.textContent = 'まだ記録がありません';
+    list.appendChild(empty);
+    return;
+  }
+  const today = new Date().toISOString().slice(0,10);
+
+  // Group by vaccine type (latest record per type)
+  const byType = {};
+  records.forEach(r => { if(!byType[r.vaccine]) byType[r.vaccine] = r; });
+
+  // Next due summary
+  const dueList = Object.values(byType).map(r => {
+    const vInfo = [...(VACCINES.dog || []), ...(VACCINES.cat || [])].find(v => v.label === r.vaccine);
+    const interval = vInfo ? vInfo.intervalDays : 365;
+    const nextDate = addDays(r.date, interval);
+    const daysLeft = daysDiff(today, nextDate);
+    return {...r, nextDate, daysLeft, interval};
+  }).sort((a,b) => a.daysLeft - b.daysLeft);
+
+  dueList.forEach(r => {
+    const card = document.createElement('div');
+    const urgency = r.daysLeft < 0 ? 'border-red-600 bg-red-950' :
+                    r.daysLeft <= 30 ? 'border-yellow-600 bg-yellow-950' : 'border-emerald-700 bg-emerald-950';
+    card.className = 'rounded-xl p-4 border ' + urgency;
+
+    const top = document.createElement('div');
+    top.className = 'flex justify-between items-start mb-2';
+
+    const nameDiv = document.createElement('div');
+    const vaccName = document.createElement('div');
+    vaccName.className = 'font-bold text-emerald-300';
+    vaccName.textContent = r.vaccine;
+    const lastDate = document.createElement('div');
+    lastDate.className = 'text-xs text-gray-400 mt-1';
+    lastDate.textContent = '最終接種: ' + formatDate(r.date);
+    nameDiv.appendChild(vaccName);
+    if(r.note){
+      const noteEl = document.createElement('div');
+      noteEl.className = 'text-xs text-gray-500';
+      noteEl.textContent = 'メモ: ' + r.note;
+      nameDiv.appendChild(noteEl);
+    }
+    nameDiv.appendChild(lastDate);
+
+    const countdown = document.createElement('div');
+    countdown.className = 'text-right';
+    const nextLabel = document.createElement('div');
+    nextLabel.className = 'text-xs text-gray-400';
+    nextLabel.textContent = '次回: ' + formatDate(r.nextDate);
+    const daysEl = document.createElement('div');
+    daysEl.className = 'font-bold text-lg ' + (r.daysLeft < 0 ? 'text-red-400' : r.daysLeft <= 30 ? 'text-yellow-400' : 'text-emerald-400');
+    daysEl.textContent = r.daysLeft < 0 ? Math.abs(r.daysLeft) + '日超過' : r.daysLeft === 0 ? '本日！' : r.daysLeft + '日後';
+    countdown.appendChild(nextLabel);
+    countdown.appendChild(daysEl);
+
+    top.appendChild(nameDiv); top.appendChild(countdown);
+    card.appendChild(top);
+
+    // Progress bar
+    const progress = document.createElement('div');
+    progress.className = 'bg-emerald-900 rounded-full h-2 overflow-hidden';
+    const fill = document.createElement('div');
+    const pct = Math.max(0, Math.min(100, (1 - r.daysLeft / r.interval) * 100));
+    fill.className = 'h-2 rounded-full transition-all ' + (r.daysLeft < 0 ? 'bg-red-500' : r.daysLeft <= 30 ? 'bg-yellow-500' : 'bg-emerald-500');
+    fill.style.width = pct + '%';
+    fill.setAttribute('role','progressbar');
+    fill.setAttribute('aria-valuenow', String(Math.round(pct)));
+    fill.setAttribute('aria-valuemin','0');
+    fill.setAttribute('aria-valuemax','100');
+    progress.appendChild(fill);
+    card.appendChild(progress);
+
+    list.appendChild(card);
+  });
+
+  // All records
+  const allTitle = document.createElement('h3');
+  allTitle.className = 'text-sm font-bold text-gray-400 mt-4 mb-2';
+  allTitle.textContent = '接種履歴（全件）';
+  list.appendChild(allTitle);
+
+  records.forEach(r => {
+    const row = document.createElement('div');
+    row.className = 'flex justify-between items-center text-sm py-2 border-b border-emerald-900';
+
+    const left = document.createElement('div');
+    const vname = document.createElement('span');
+    vname.className = 'text-gray-300';
+    vname.textContent = r.vaccine;
+    const note = document.createElement('span');
+    note.className = 'text-gray-500 text-xs ml-2';
+    if(r.note) note.textContent = '(' + r.note + ')';
+    left.appendChild(vname); left.appendChild(note);
+
+    const right = document.createElement('div');
+    right.className = 'flex items-center gap-3';
+    const dateEl = document.createElement('span');
+    dateEl.className = 'text-gray-400';
+    dateEl.textContent = formatDate(r.date);
+    const delBtn = document.createElement('button');
+    delBtn.className = 'text-red-500 hover:text-red-300 text-xs focus:outline-none';
+    delBtn.textContent = '削除';
+    delBtn.setAttribute('aria-label', r.vaccine + ' ' + r.date + 'の記録を削除');
+    delBtn.addEventListener('click', () => {
+      data.records[currentPetId] = (data.records[currentPetId]||[]).filter(rec => rec.id !== r.id);
+      saveData(data); renderVaccineList();
+    });
+    right.appendChild(dateEl); right.appendChild(delBtn);
+    row.appendChild(left); row.appendChild(right);
+    list.appendChild(row);
+  });
+}
+
+function render() {
+  renderTabs();
+  const pet = data.pets.find(p => p.id === currentPetId);
+  if(!pet){
+    document.getElementById('petView').classList.add('hidden');
+    document.getElementById('emptyState').classList.remove('hidden');
+    return;
+  }
+  document.getElementById('emptyState').classList.add('hidden');
+  document.getElementById('petView').classList.remove('hidden');
+  document.getElementById('petNameDisplay').textContent = (pet.type === 'dog' ? '🐶' : '🐱') + ' ' + pet.name;
+  document.getElementById('petInfoDisplay').textContent = (pet.type === 'dog' ? '犬' : '猫') + (pet.birthday ? ' · ' + calcAge(pet.birthday) : '');
+  renderVaccineOptions(pet.type);
+  renderVaccineList();
+}
+
+document.getElementById('addPetBtn').addEventListener('click', () => {
+  document.getElementById('addPetForm').classList.toggle('hidden');
+});
+document.getElementById('cancelPetBtn').addEventListener('click', () => {
+  document.getElementById('addPetForm').classList.add('hidden');
+});
+document.getElementById('savePetBtn').addEventListener('click', () => {
+  const name = document.getElementById('petName').value.trim();
+  if(!name){ alert('名前を入力してください'); return; }
+  const pet = {id: Date.now().toString(), name, type: document.getElementById('petType').value, birthday: document.getElementById('petBirthday').value};
+  data.pets.push(pet);
+  data.records[pet.id] = [];
+  currentPetId = pet.id;
+  saveData(data);
+  document.getElementById('addPetForm').classList.add('hidden');
+  document.getElementById('petName').value = '';
+  document.getElementById('petBirthday').value = '';
+  render();
+});
+document.getElementById('deletePetBtn').addEventListener('click', () => {
+  const pet = data.pets.find(p => p.id === currentPetId);
+  if(!pet) return;
+  if(!confirm(pet.name + 'を削除しますか？')) return;
+  data.pets = data.pets.filter(p => p.id !== currentPetId);
+  delete data.records[currentPetId];
+  currentPetId = data.pets.length > 0 ? data.pets[0].id : null;
+  saveData(data); render();
+});
+document.getElementById('addVaccineBtn').addEventListener('click', () => {
+  const vaccine = document.getElementById('vaccineType').value;
+  const date = document.getElementById('vaccineDate').value;
+  if(!date){ alert('接種日を入力してください'); return; }
+  const note = document.getElementById('vaccineNote').value.trim();
+  const record = {id: Date.now().toString(), vaccine, date, note};
+  if(!data.records[currentPetId]) data.records[currentPetId] = [];
+  data.records[currentPetId].push(record);
+  saveData(data);
+  document.getElementById('vaccineDate').value = '';
+  document.getElementById('vaccineNote').value = '';
+  renderVaccineList();
+});
+
+render();
+</script>
+</body>
+</html>
